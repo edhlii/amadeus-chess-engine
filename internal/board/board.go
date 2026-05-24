@@ -3,7 +3,8 @@ package board
 type Color uint8
 
 const (
-	White Color = iota
+	None Color = iota
+	White
 	Black
 )
 
@@ -31,7 +32,7 @@ type Board struct {
 	Squares        [64]Piece
 	SideToMove     Color
 	CastlingRights uint8
-	EnPassant      int // =1 if none
+	EnPassant      int // -1 if none
 	HalfmoveClock  int
 	Fullmove       int
 }

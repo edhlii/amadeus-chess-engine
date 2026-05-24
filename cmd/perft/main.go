@@ -1,18 +1,24 @@
 package main
 
 import (
-	"log"
+	"fmt"
 
 	"github.com/edhlii/amadeus-chess-engine/internal/board"
 )
 
 func main() {
 	b := board.NewStartPos()
-	log.Println("Side to move: ", b.SideToMove)
-	log.Println("Piece on e1: ", b.Squares[4])
 
 	moves := board.GeneratePseudoLegalMoves(&b)
-	log.Println("Generate moves: ", len(moves))
 
-	board.PrintBoard(b)
+	for _, move := range moves {
+		fmt.Printf("%d -> %d flag=%d promo=%d\n",
+			move.From,
+			move.To,
+			move.Flag,
+			move.Promotion,
+		)
+	}
+
+	fmt.Println("Total moves:", len(moves))
 }
