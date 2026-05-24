@@ -19,6 +19,8 @@ func GeneratePseudoLegalMoves(b *Board) []Move {
 		switch piece {
 		case WhitePawn, BlackPawn:
 			GeneratePawnMoves(b, sq, &moves)
+		case WhiteKnight, BlackKnight:
+			GenerateKnightMoves(b, sq, &moves)
 		}
 	}
 

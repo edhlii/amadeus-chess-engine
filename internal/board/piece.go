@@ -38,3 +38,7 @@ func ColorOf(piece Piece) Color {
 	}
 	return None
 }
+
+func IsInBoard(file, rank int) bool {
+	return file >= 0 && file < 8 && rank >= 0 && rank < 8
+}
