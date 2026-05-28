@@ -47,10 +47,9 @@ func perft(b *board.Board, depth int) int64 {
 	return nodes
 }
 
-// GenerateMovesSafe returns pseudo-legal moves (from movegen) — kept as a
-// thin wrapper to make the perft code clearer.
+// GenerateMovesSafe returns legal moves from the board package.
 func GenerateMovesSafe(b *board.Board) []board.Move {
-	return board.GeneratePseudoLegalMoves(b)
+	return board.GenerateLegalMoves(b)
 }
 
 func main() {

@@ -194,6 +194,21 @@ func TestPromotionGeneration(t *testing.T) {
 	}
 }
 
+func TestGenerateLegalMovesExcludesKingCaptures(t *testing.T) {
+	fen := "4k3/8/8/8/8/8/8/4K2R w - - 0 1"
+	b, err := FenToBoard(fen)
+	if err != nil {
+		t.Fatalf("FenToBoard error: %v", err)
+	}
+
+	moves := GenerateLegalMoves(&b)
+	for _, m := range moves {
+		if m.To == 60 {
+			t.Fatalf("expected legal move generation to exclude king captures, got move=%v", m)
+		}
+	}
+}
+
 func TestBlackCastlingMovesAndMakeMove(t *testing.T) {
 	fen := "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1"
 	b, err := FenToBoard(fen)

@@ -34,3 +34,41 @@ func GeneratePseudoLegalMoves(b *Board) []Move {
 
 	return moves
 }
+
+func findKingSquare(b *Board, color Color) int {
+	for sq, piece := range b.Squares {
+		if color == White && piece == WhiteKing {
+			return sq
+		}
+		if color == Black && piece == BlackKing {
+			return sq
+		}
+	}
+
+	return -1
+}
+
+func GenerateLegalMoves(b *Board) []Move {
+	pseudoLegalMoves := GeneratePseudoLegalMoves(b)
+	legalMoves := make([]Move, 0, len(pseudoLegalMoves))
+
+	for _, move := range pseudoLegalMoves {
+		targetPiece := b.Squares[move.To]
+		if targetPiece == WhiteKing || targetPiece == BlackKing {
+			continue
+		}
+
+		undo := b.ApplyMove(move)
+		kingSquare := findKingSquare(b, undo.PrevSide)
+		if kingSquare >= 0 && !IsSquareAttacked(b, kingSquare, b.SideToMove) {
+			legalMoves = append(legalMoves, move)
+		}
+		b.UnmakeMove(move, undo)
+	}
+
+	return legalMoves
+}
+
+func GenerateLegalMove(b *Board) []Move {
+	return GenerateLegalMoves(b)
+}
