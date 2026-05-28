@@ -9,6 +9,7 @@ const (
 	Promotion
 	PromotionCapture
 	EnPassant
+	Castling
 )
 
 type Move struct {
