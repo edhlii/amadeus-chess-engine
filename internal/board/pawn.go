@@ -44,6 +44,7 @@ func generateWhitePawnMoves(b *Board, from int, moves *[]Move) {
 		target := from + 7
 		if target < 64 && ColorOf(b.Squares[target]) == Black {
 			if rank == 6 {
+				addWhitePromotions(from, target, true, moves)
 			} else {
 				*moves = append(*moves, Move{
 					From: from,
@@ -66,7 +67,7 @@ func generateWhitePawnMoves(b *Board, from int, moves *[]Move) {
 		target := from + 9
 		if target < 64 && ColorOf(b.Squares[target]) == Black {
 			if rank == 6 {
-
+				addWhitePromotions(from, target, true, moves)
 			} else {
 				*moves = append(*moves, Move{
 					From: from,
@@ -97,6 +98,7 @@ func generateBlackPawnMoves(b *Board, from int, moves *[]Move) {
 	if oneStep >= 0 && b.Squares[oneStep] == Empty {
 		// Promotion
 		if rank == 1 {
+			addBlackPromotions(from, oneStep, false, moves)
 		} else {
 			*moves = append(*moves, Move{
 				From: from,
@@ -124,6 +126,7 @@ func generateBlackPawnMoves(b *Board, from int, moves *[]Move) {
 
 		if target >= 0 && ColorOf(b.Squares[target]) == White {
 			if rank == 1 {
+				addBlackPromotions(from, target, true, moves)
 			} else {
 				*moves = append(*moves, Move{
 					From: from,
@@ -149,7 +152,7 @@ func generateBlackPawnMoves(b *Board, from int, moves *[]Move) {
 
 		if target >= 0 && ColorOf(b.Squares[target]) == White {
 			if rank == 1 {
-				// addBlackPromotions(from, target, true, moves)
+				addBlackPromotions(from, target, true, moves)
 			} else {
 				*moves = append(*moves, Move{
 					From: from,
