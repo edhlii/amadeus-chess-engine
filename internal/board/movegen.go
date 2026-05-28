@@ -4,15 +4,8 @@ func GeneratePseudoLegalMoves(b *Board) []Move {
 	moves := make([]Move, 0, 64)
 
 	for sq, piece := range b.Squares {
-		if piece == Empty {
-			continue
-		}
-
-		if b.SideToMove == White && ColorOf(piece) == Black {
-			continue
-		}
-
-		if b.SideToMove == Black && ColorOf(piece) == White {
+		// skip pieces that are not of the side to move (also skips Empty)
+		if ColorOf(piece) != b.SideToMove {
 			continue
 		}
 
@@ -52,18 +45,18 @@ func GenerateLegalMoves(b *Board) []Move {
 	pseudoLegalMoves := GeneratePseudoLegalMoves(b)
 	legalMoves := make([]Move, 0, len(pseudoLegalMoves))
 
-	for _, move := range pseudoLegalMoves {
-		targetPiece := b.Squares[move.To]
+	for _, m := range pseudoLegalMoves {
+		targetPiece := b.Squares[m.To]
 		if targetPiece == WhiteKing || targetPiece == BlackKing {
 			continue
 		}
 
-		undo := b.ApplyMove(move)
+		undo := b.ApplyMove(m)
 		kingSquare := findKingSquare(b, undo.PrevSide)
 		if kingSquare >= 0 && !IsSquareAttacked(b, kingSquare, b.SideToMove) {
-			legalMoves = append(legalMoves, move)
+			legalMoves = append(legalMoves, m)
 		}
-		b.UnmakeMove(move, undo)
+		b.UnmakeMove(m, undo)
 	}
 
 	return legalMoves
