@@ -1,43 +1,89 @@
 package main
 
 import (
-	"testing"
+	"flag"
+	"fmt"
+	"os"
+	"time"
 
 	"github.com/edhlii/amadeus-chess-engine/internal/board"
 )
 
-func TestFenStartPosition(t *testing.T) {
-	fen := "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+func findKingSquare(b *board.Board, c board.Color) int {
+	for i, p := range b.Squares {
+		if c == board.White && p == board.WhiteKing {
+			return i
+		}
+		if c == board.Black && p == board.BlackKing {
+			return i
+		}
+	}
+	return -1
+}
 
-	b, err := board.FenToBoard(fen)
-	if err != nil {
-		t.Fatal(err)
+func perft(b *board.Board, depth int) int64 {
+	if depth == 0 {
+		return 1
 	}
 
-	if b.Squares[0] != board.WhiteRook {
-		t.Fatalf("expected a1 to be WhiteRook")
+	var nodes int64
+	moves := GenerateMovesSafe(b)
+
+	for _, m := range moves {
+		u := b.ApplyMove(m)
+
+		// If the side that just moved is in check after the move, it's illegal
+		if king := findKingSquare(b, u.PrevSide); king >= 0 {
+			if board.IsSquareAttacked(b, king, b.SideToMove) {
+				b.UnmakeMove(m, u)
+				continue
+			}
+		}
+
+		nodes += perft(b, depth-1)
+		b.UnmakeMove(m, u)
 	}
 
-	if b.Squares[4] != board.WhiteKing {
-		t.Fatalf("expected e1 to be WhiteKing")
-	}
+	return nodes
+}
 
-	if b.Squares[60] != board.BlackKing {
-		t.Fatalf("expected e8 to be BlackKing")
-	}
-
-	if b.SideToMove != board.White {
-		t.Fatalf("expected white to move")
-	}
-
-	if b.CastlingRights != 0b1111 {
-		t.Fatalf("expected all castling rights")
-	}
-
-	board.PrintBoard(b)
+// GenerateMovesSafe returns pseudo-legal moves (from movegen) — kept as a
+// thin wrapper to make the perft code clearer.
+func GenerateMovesSafe(b *board.Board) []board.Move {
+	return board.GeneratePseudoLegalMoves(b)
 }
 
 func main() {
-	t := &testing.T{}
-	TestFenStartPosition(t)
+	var depth int
+	var fen string
+
+	flag.IntVar(&depth, "depth", 5, "perft depth")
+	flag.StringVar(&fen, "fen", "", "FEN string (optional)")
+	flag.Parse()
+
+	var b board.Board
+	if fen != "" {
+		bb, err := board.FenToBoard(fen)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "invalid FEN: %v\n", err)
+			os.Exit(1)
+		}
+		b = bb
+	} else {
+		b = board.NewStartPos()
+	}
+
+	fmt.Printf("Perft on FEN: %s\n", func() string {
+		if fen != "" {
+			return fen
+		}
+		return "startpos"
+	}())
+
+	for d := 1; d <= depth; d++ {
+		start := time.Now()
+		nodes := perft(&b, d)
+		elapsed := time.Since(start)
+		fmt.Printf("depth %d: %d nodes  (%.3fs)\n", d, nodes, elapsed.Seconds())
+	}
 }
