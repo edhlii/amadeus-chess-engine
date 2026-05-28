@@ -193,3 +193,85 @@ func TestPromotionGeneration(t *testing.T) {
 		t.Fatalf("expected 4 promotion moves, got %d", count)
 	}
 }
+
+func TestBlackCastlingMovesAndMakeMove(t *testing.T) {
+	fen := "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1"
+	b, err := FenToBoard(fen)
+	if err != nil {
+		t.Fatalf("FenToBoard error: %v", err)
+	}
+
+	moves := GeneratePseudoLegalMoves(&b)
+
+	foundK := false
+	foundQ := false
+	var km Move
+	var qm Move
+	for _, m := range moves {
+		if m.Flag == Castling && m.From == 60 && m.To == 62 {
+			foundK = true
+			km = m
+		}
+		if m.Flag == Castling && m.From == 60 && m.To == 58 {
+			foundQ = true
+			qm = m
+		}
+	}
+	if !foundK || !foundQ {
+		t.Fatalf("expected both black castling moves, got kingside=%v queenside=%v", foundK, foundQ)
+	}
+
+	// Apply kingside castling and check rook moved
+	b.MakeMove(km)
+	if b.Squares[62] != BlackKing {
+		t.Errorf("expected black king on g8 (62), got %v", b.Squares[62])
+	}
+	if b.Squares[61] != BlackRook {
+		t.Errorf("expected black rook on f8 (61), got %v", b.Squares[61])
+	}
+
+	// Reset and apply queenside
+	b, _ = FenToBoard(fen)
+	b.MakeMove(qm)
+	if b.Squares[58] != BlackKing {
+		t.Errorf("expected black king on c8 (58), got %v", b.Squares[58])
+	}
+	if b.Squares[59] != BlackRook {
+		t.Errorf("expected black rook on d8 (59), got %v", b.Squares[59])
+	}
+}
+
+func TestCastlingRightsUpdates(t *testing.T) {
+	// moving rook should clear its side castling right
+	b := NewStartPos()
+	// ensure initial rights set
+	if b.CastlingRights&(1<<0) == 0 || b.CastlingRights&(1<<1) == 0 {
+		t.Fatalf("expected initial white castling rights set")
+	}
+
+	// move white rook from h1 (7) to g1 (6)
+	b.Squares[7] = WhiteRook
+	m := Move{From: 7, To: 6, Flag: Quiet}
+	b.MakeMove(m)
+	if b.CastlingRights&(1<<0) != 0 {
+		t.Errorf("expected white kingside castling right cleared after rook move")
+	}
+
+	// moving king should clear both white castling rights
+	b = NewStartPos()
+	m2 := Move{From: 4, To: 5, Flag: Quiet}
+	b.MakeMove(m2)
+	if b.CastlingRights&(1<<0) != 0 || b.CastlingRights&(1<<1) != 0 {
+		t.Errorf("expected both white castling rights cleared after king move")
+	}
+
+	// capturing white queenside rook at a1 (0) should clear Q right
+	b = NewStartPos()
+	// place a black piece at 8 and capture to 0
+	b.Squares[8] = BlackQueen
+	capMove := Move{From: 8, To: 0, Flag: Capture}
+	b.MakeMove(capMove)
+	if b.CastlingRights&(1<<1) != 0 {
+		t.Errorf("expected white queenside castling right cleared after rook capture")
+	}
+}

@@ -49,6 +49,11 @@ func NewStartPos() Board {
 		EnPassant:  -1,
 		Fullmove:   1,
 	}
+	// enable all castling rights for the starting position: KQkq
+	b.CastlingRights |= 1 << 0
+	b.CastlingRights |= 1 << 1
+	b.CastlingRights |= 1 << 2
+	b.CastlingRights |= 1 << 3
 	b.Squares[0] = WhiteRook
 	b.Squares[1] = WhiteKnight
 	b.Squares[2] = WhiteBishop
