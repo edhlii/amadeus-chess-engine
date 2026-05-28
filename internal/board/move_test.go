@@ -1,6 +1,7 @@
 package board
 
 import (
+	"reflect"
 	"testing"
 )
 
@@ -289,4 +290,92 @@ func TestCastlingRightsUpdates(t *testing.T) {
 	if b.CastlingRights&(1<<1) != 0 {
 		t.Errorf("expected white queenside castling right cleared after rook capture")
 	}
+}
+
+func TestMakeUnmakeMoves(t *testing.T) {
+	t.Run("quiet move restores state", func(t *testing.T) {
+		b := NewStartPos()
+		orig := b
+
+		m := Move{From: PosOf(4, 1), To: PosOf(4, 2), Flag: Quiet}
+		u := b.ApplyMove(m)
+		b.UnmakeMove(m, u)
+
+		if !reflect.DeepEqual(b, orig) {
+			t.Fatalf("board not restored after quiet move\nwant=%+v\ngot =%+v", orig, b)
+		}
+	})
+
+	t.Run("capture restores state", func(t *testing.T) {
+		var b Board
+		b.Squares[PosOf(4, 4)] = WhitePawn
+		b.Squares[PosOf(3, 4)] = BlackPawn
+		b.SideToMove = White
+		orig := b
+
+		m := Move{From: PosOf(4, 4), To: PosOf(3, 4), Flag: Capture}
+		u := b.ApplyMove(m)
+		b.UnmakeMove(m, u)
+
+		if !reflect.DeepEqual(b, orig) {
+			t.Fatalf("board not restored after capture\nwant=%+v\ngot =%+v", orig, b)
+		}
+	})
+
+	t.Run("double pawn push and en-passant restores state", func(t *testing.T) {
+		var b Board
+		// white pawn on e5, black pawn on d7
+		b.Squares[PosOf(4, 4)] = WhitePawn
+		b.Squares[PosOf(3, 6)] = BlackPawn
+		b.SideToMove = Black
+		orig := b
+
+		// black double pawn push d7->d5
+		m1 := Move{From: PosOf(3, 6), To: PosOf(3, 4), Flag: DoublePawnPush}
+		u1 := b.ApplyMove(m1)
+
+		// white en-passant capture e5xd6
+		m2 := Move{From: PosOf(4, 4), To: PosOf(3, 5), Flag: EnPassant}
+		u2 := b.ApplyMove(m2)
+
+		// undo in reverse order
+		b.UnmakeMove(m2, u2)
+		b.UnmakeMove(m1, u1)
+
+		if !reflect.DeepEqual(b, orig) {
+			t.Fatalf("board not restored after en-passant sequence\nwant=%+v\ngot =%+v", orig, b)
+		}
+	})
+
+	t.Run("promotion restores state", func(t *testing.T) {
+		var b Board
+		b.Squares[PosOf(4, 6)] = WhitePawn // e7
+		b.SideToMove = White
+		orig := b
+
+		m := Move{From: PosOf(4, 6), To: PosOf(4, 7), Flag: Promotion, Promotion: WhiteQueen}
+		u := b.ApplyMove(m)
+		b.UnmakeMove(m, u)
+
+		if !reflect.DeepEqual(b, orig) {
+			t.Fatalf("board not restored after promotion\nwant=%+v\ngot =%+v", orig, b)
+		}
+	})
+
+	t.Run("castling restores state", func(t *testing.T) {
+		fen := "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"
+		b, err := FenToBoard(fen)
+		if err != nil {
+			t.Fatalf("FenToBoard error: %v", err)
+		}
+		orig := b
+
+		m := Move{From: 4, To: 6, Flag: Castling}
+		u := b.ApplyMove(m)
+		b.UnmakeMove(m, u)
+
+		if !reflect.DeepEqual(b, orig) {
+			t.Fatalf("board not restored after castling\nwant=%+v\ngot =%+v", orig, b)
+		}
+	})
 }
