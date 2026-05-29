@@ -141,10 +141,12 @@ func parseGoDepth(parts []string) (int, bool) {
 	return 0, false
 }
 
-func parseGoWAndBTime(parts []string) (int64, int64, bool) {
+func parseGoWAndBTime(parts []string) (int64, int64, int64, int64, bool) {
 	var found bool
 	var wtime int64 = -1
 	var btime int64 = -1
+	var winc int64 = 0
+	var binc int64 = 0
 
 	for i := 1; i < len(parts)-1; i++ {
 		switch parts[i] {
@@ -160,10 +162,22 @@ func parseGoWAndBTime(parts []string) (int64, int64, bool) {
 				btime = v
 				found = true
 			}
+		case "winc":
+			v, err := strconv.ParseInt(parts[i+1], 10, 64)
+			if err == nil {
+				winc = v
+				found = true
+			}
+		case "binc":
+			v, err := strconv.ParseInt(parts[i+1], 10, 64)
+			if err == nil {
+				binc = v
+				found = true
+			}
 		}
 	}
 
-	return wtime, btime, found
+	return wtime, btime, winc, binc, found
 }
 
 func parseGoMovetime(parts []string) (time.Duration, bool) {
@@ -236,6 +250,8 @@ func main() {
 	b := board.NewStartPos()
 	var wTimeMs int64
 	var bTimeMs int64
+	var wIncMs int64
+	var bIncMs int64
 
 	for {
 		line, err := reader.ReadString('\n')
@@ -305,12 +321,18 @@ func main() {
 			}
 		case "go":
 			// parse and store time controls if present
-			if wt, bt, ok := parseGoWAndBTime(parts); ok {
+			if wt, bt, winc, binc, ok := parseGoWAndBTime(parts); ok {
 				if wt >= 0 {
 					wTimeMs = wt
 				}
 				if bt >= 0 {
 					bTimeMs = bt
+				}
+				if winc >= 0 {
+					wIncMs = winc
+				}
+				if binc >= 0 {
+					bIncMs = binc
 				}
 			}
 			if depth, ok := parseGoPerft(parts); ok {
@@ -332,14 +354,35 @@ func main() {
 			if wTimeMs > 0 || bTimeMs > 0 {
 				var alloc time.Duration
 				if b.SideToMove == board.White && wTimeMs > 0 {
-					alloc = time.Duration(wTimeMs/30) * time.Millisecond
+					remaining := wTimeMs
+					inc := wIncMs
+					if inc < 0 {
+						inc = 0
+					}
+					moveTimeMs := remaining/30 + inc/2
+					if moveTimeMs < 50 {
+						moveTimeMs = 50
+					}
+					if moveTimeMs > 5000 {
+						moveTimeMs = 5000
+					}
+					alloc = time.Duration(moveTimeMs) * time.Millisecond
 				} else if b.SideToMove == board.Black && bTimeMs > 0 {
-					alloc = time.Duration(bTimeMs/30) * time.Millisecond
+					remaining := bTimeMs
+					inc := bIncMs
+					if inc < 0 {
+						inc = 0
+					}
+					moveTimeMs := remaining/30 + inc/2
+					if moveTimeMs < 50 {
+						moveTimeMs = 50
+					}
+					if moveTimeMs > 5000 {
+						moveTimeMs = 5000
+					}
+					alloc = time.Duration(moveTimeMs) * time.Millisecond
 				}
 				if alloc > 0 {
-					if alloc < 10*time.Millisecond {
-						alloc = 10 * time.Millisecond
-					}
 					mv, found := search.BestMoveWithin(&b, alloc)
 					if !found {
 						fmt.Println("bestmove 0000")
