@@ -141,6 +141,31 @@ func parseGoDepth(parts []string) (int, bool) {
 	return 0, false
 }
 
+func parseGoWAndBTime(parts []string) (int64, int64, bool) {
+	var found bool
+	var wtime int64 = -1
+	var btime int64 = -1
+
+	for i := 1; i < len(parts)-1; i++ {
+		switch parts[i] {
+		case "wtime":
+			v, err := strconv.ParseInt(parts[i+1], 10, 64)
+			if err == nil {
+				wtime = v
+				found = true
+			}
+		case "btime":
+			v, err := strconv.ParseInt(parts[i+1], 10, 64)
+			if err == nil {
+				btime = v
+				found = true
+			}
+		}
+	}
+
+	return wtime, btime, found
+}
+
 func parseGoMovetime(parts []string) (time.Duration, bool) {
 	for i := 1; i < len(parts)-1; i++ {
 		if parts[i] != "movetime" {
@@ -209,6 +234,8 @@ func printPerft(b *board.Board, depth int) {
 func main() {
 	reader := bufio.NewReader(os.Stdin)
 	b := board.NewStartPos()
+	var wTimeMs int64
+	var bTimeMs int64
 
 	for {
 		line, err := reader.ReadString('\n')
@@ -277,6 +304,15 @@ func main() {
 				}
 			}
 		case "go":
+			// parse and store time controls if present
+			if wt, bt, ok := parseGoWAndBTime(parts); ok {
+				if wt >= 0 {
+					wTimeMs = wt
+				}
+				if bt >= 0 {
+					bTimeMs = bt
+				}
+			}
 			if depth, ok := parseGoPerft(parts); ok {
 				printPerft(&b, depth)
 				continue
@@ -290,6 +326,28 @@ func main() {
 					fmt.Printf("bestmove %s\n", moveToUCI(mv))
 				}
 				continue
+			}
+
+			// if no explicit movetime but time controls were provided, allocate a budget
+			if wTimeMs > 0 || bTimeMs > 0 {
+				var alloc time.Duration
+				if b.SideToMove == board.White && wTimeMs > 0 {
+					alloc = time.Duration(wTimeMs/30) * time.Millisecond
+				} else if b.SideToMove == board.Black && bTimeMs > 0 {
+					alloc = time.Duration(bTimeMs/30) * time.Millisecond
+				}
+				if alloc > 0 {
+					if alloc < 10*time.Millisecond {
+						alloc = 10 * time.Millisecond
+					}
+					mv, found := search.BestMoveWithin(&b, alloc)
+					if !found {
+						fmt.Println("bestmove 0000")
+					} else {
+						fmt.Printf("bestmove %s\n", moveToUCI(mv))
+					}
+					continue
+				}
 			}
 
 			if depth, ok := parseGoDepth(parts); ok {
