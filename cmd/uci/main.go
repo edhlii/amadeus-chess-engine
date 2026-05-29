@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/edhlii/amadeus-chess-engine/internal/board"
 	"github.com/edhlii/amadeus-chess-engine/internal/search"
@@ -140,6 +141,23 @@ func parseGoDepth(parts []string) (int, bool) {
 	return 0, false
 }
 
+func parseGoMovetime(parts []string) (time.Duration, bool) {
+	for i := 1; i < len(parts)-1; i++ {
+		if parts[i] != "movetime" {
+			continue
+		}
+
+		ms, err := strconv.Atoi(parts[i+1])
+		if err != nil || ms < 0 {
+			return 0, false
+		}
+
+		return time.Duration(ms) * time.Millisecond, true
+	}
+
+	return 0, false
+}
+
 func parseGoPerft(parts []string) (int, bool) {
 	if len(parts) < 3 || parts[1] != "perft" {
 		return 0, false
@@ -264,6 +282,16 @@ func main() {
 				continue
 			}
 
+			if movetime, ok := parseGoMovetime(parts); ok {
+				mv, found := search.BestMoveWithin(&b, movetime)
+				if !found {
+					fmt.Println("bestmove 0000")
+				} else {
+					fmt.Printf("bestmove %s\n", moveToUCI(mv))
+				}
+				continue
+			}
+
 			if depth, ok := parseGoDepth(parts); ok {
 				mv, found := search.BestMoveAtDepth(&b, depth)
 				if !found {
@@ -275,12 +303,12 @@ func main() {
 			}
 
 			// simple fallback: pick a random legal move immediately
-			mv, ok := search.RandomLegalMove(&b)
-			if !ok {
-				fmt.Println("bestmove 0000")
-			} else {
-				fmt.Printf("bestmove %s\n", moveToUCI(mv))
-			}
+			// mv, ok := search.RandomLegalMove(&b)
+			// if !ok {
+			// 	fmt.Println("bestmove 0000")
+			// } else {
+			// 	fmt.Printf("bestmove %s\n", moveToUCI(mv))
+			// }
 		case "quit":
 			return
 		case "stop":
