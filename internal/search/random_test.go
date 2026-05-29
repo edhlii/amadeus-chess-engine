@@ -53,3 +53,37 @@ func TestMakeRandomMoveAppliesMove(t *testing.T) {
 		t.Fatalf("expected moved piece to appear on destination square")
 	}
 }
+
+func TestBestMoveAtDepthAvoidsRepeatedPositions(t *testing.T) {
+	b := board.Board{
+		SideToMove: board.White,
+		EnPassant:  -1,
+		Fullmove:   1,
+	}
+	b.Squares[board.PosOf(4, 0)] = board.WhiteKing
+	b.Squares[board.PosOf(1, 0)] = board.WhiteKnight
+	b.Squares[board.PosOf(4, 7)] = board.BlackKing
+
+	repeatingMove := board.NewMove(board.PosOf(1, 0), board.PosOf(0, 2))
+
+	repetition := map[board.PositionKey]int{
+		b.PositionKey(): 1,
+	}
+
+	undo := b.ApplyMove(repeatingMove)
+	repetition[b.PositionKey()] = 2
+	b.UnmakeMove(repeatingMove, undo)
+
+	move, ok := BestMoveAtDepthWithHistory(&b, 1, repetition)
+	if !ok {
+		t.Fatalf("expected a legal move")
+	}
+
+	if move == repeatingMove {
+		t.Fatalf("expected search to avoid the repeated move, got %+v", move)
+	}
+
+	if move == (board.Move{}) {
+		t.Fatalf("expected a concrete move, got zero value")
+	}
+}

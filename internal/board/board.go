@@ -43,6 +43,23 @@ type Board struct {
 	Fullmove       int
 }
 
+type PositionKey struct {
+	Squares        [64]Piece
+	SideToMove     Color
+	CastlingRights uint8
+	EnPassant      int
+}
+
+// PositionKey returns the game-state fields that matter for repetition detection.
+func (b *Board) PositionKey() PositionKey {
+	return PositionKey{
+		Squares:        b.Squares,
+		SideToMove:     b.SideToMove,
+		CastlingRights: b.CastlingRights,
+		EnPassant:      b.EnPassant,
+	}
+}
+
 func NewStartPos() Board {
 	b := Board{
 		SideToMove: White,

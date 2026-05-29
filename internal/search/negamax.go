@@ -8,6 +8,7 @@ import (
 )
 
 const mateScore = 100000
+const repetitionContempt = 25
 
 func sideToMoveScore(b *board.Board) int {
 	score := eval.Evaluate(b)
@@ -17,9 +18,15 @@ func sideToMoveScore(b *board.Board) int {
 	return score
 }
 
-func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time) (int, bool) {
+func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time, repetition map[board.PositionKey]int) (int, bool) {
 	if !deadline.IsZero() && time.Now().After(deadline) {
 		return 0, false
+	}
+
+	if repetition != nil {
+		if count := repetition[b.PositionKey()]; count >= 3 {
+			return repetitionContempt, true
+		}
 	}
 
 	moves := board.GenerateLegalMoves(b)
@@ -41,7 +48,20 @@ func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time) (int, 
 		}
 
 		undo := b.ApplyMove(move)
-		score, ok := negamaxTimed(b, depth-1, ply+1, deadline)
+		var childKey board.PositionKey
+		if repetition != nil {
+			childKey = b.PositionKey()
+			repetition[childKey]++
+		}
+
+		score, ok := negamaxTimed(b, depth-1, ply+1, deadline, repetition)
+
+		if repetition != nil {
+			repetition[childKey]--
+			if repetition[childKey] == 0 {
+				delete(repetition, childKey)
+			}
+		}
 		b.UnmakeMove(move, undo)
 		if !ok {
 			return 0, false
@@ -58,10 +78,15 @@ func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time) (int, 
 
 // BestMoveAtDepth returns the highest-scoring legal move using a simple negamax search.
 func BestMoveAtDepth(b *board.Board, depth int) (board.Move, bool) {
-	return bestMoveAtDepth(b, depth, time.Time{})
+	return BestMoveAtDepthWithHistory(b, depth, nil)
 }
 
-func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time) (board.Move, bool) {
+// BestMoveAtDepthWithHistory searches using repetition counts from the current game history.
+func BestMoveAtDepthWithHistory(b *board.Board, depth int, repetition map[board.PositionKey]int) (board.Move, bool) {
+	return bestMoveAtDepth(b, depth, time.Time{}, repetition)
+}
+
+func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time, repetition map[board.PositionKey]int) (board.Move, bool) {
 	moves := board.GenerateLegalMoves(b)
 	if len(moves) == 0 {
 		return board.Move{}, false
@@ -75,7 +100,20 @@ func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time) (board.Move,
 		}
 
 		undo := b.ApplyMove(move)
-		score, ok := negamaxTimed(b, depth-1, 1, deadline)
+		var childKey board.PositionKey
+		if repetition != nil {
+			childKey = b.PositionKey()
+			repetition[childKey]++
+		}
+
+		score, ok := negamaxTimed(b, depth-1, 1, deadline, repetition)
+
+		if repetition != nil {
+			repetition[childKey]--
+			if repetition[childKey] == 0 {
+				delete(repetition, childKey)
+			}
+		}
 		b.UnmakeMove(move, undo)
 		if !ok {
 			return board.Move{}, false
@@ -94,6 +132,11 @@ func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time) (board.Move,
 // BestMoveWithin searches iteratively until the time budget is exhausted and
 // returns the best move from the deepest fully completed search.
 func BestMoveWithin(b *board.Board, limit time.Duration) (board.Move, bool) {
+	return BestMoveWithinWithHistory(b, limit, nil)
+}
+
+// BestMoveWithinWithHistory searches iteratively while respecting a repetition table.
+func BestMoveWithinWithHistory(b *board.Board, limit time.Duration, repetition map[board.PositionKey]int) (board.Move, bool) {
 	moves := board.GenerateLegalMoves(b)
 	if len(moves) == 0 {
 		return board.Move{}, false
@@ -112,7 +155,7 @@ func BestMoveWithin(b *board.Board, limit time.Duration) (board.Move, bool) {
 			break
 		}
 
-		move, found := bestMoveAtDepth(b, depth, deadline)
+		move, found := bestMoveAtDepth(b, depth, deadline, repetition)
 		if !found {
 			break
 		}

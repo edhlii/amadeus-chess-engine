@@ -230,6 +230,17 @@ func perftNodes(b *board.Board, depth int) int64 {
 	return nodes
 }
 
+func resetPositionState(b *board.Board, repetition map[board.PositionKey]int) {
+	if repetition == nil {
+		return
+	}
+
+	for key := range repetition {
+		delete(repetition, key)
+	}
+	repetition[b.PositionKey()] = 1
+}
+
 func printPerft(b *board.Board, depth int) {
 	var total int64
 	moves := board.GenerateLegalMoves(b)
@@ -252,6 +263,8 @@ func main() {
 	var bTimeMs int64
 	var wIncMs int64
 	var bIncMs int64
+	repetition := make(map[board.PositionKey]int)
+	resetPositionState(&b, repetition)
 
 	for {
 		line, err := reader.ReadString('\n')
@@ -275,10 +288,12 @@ func main() {
 			fmt.Println("readyok")
 		case "ucinewgame":
 			b = board.NewStartPos()
+			resetPositionState(&b, repetition)
 		case "position":
 			// format: position [fen <fenstring> | startpos ]  moves ...
 			if len(parts) >= 2 && parts[1] == "startpos" {
 				b = board.NewStartPos()
+				resetPositionState(&b, repetition)
 				// apply moves if any
 				if len(parts) > 2 {
 					for i := 2; i < len(parts); i++ {
@@ -288,6 +303,7 @@ func main() {
 								mv, err := parseMoveUCI(mvStr, &b)
 								if err == nil {
 									b.MakeMove(mv)
+									repetition[b.PositionKey()]++
 								}
 							}
 							break
@@ -307,6 +323,7 @@ func main() {
 				nb, err := board.FenToBoard(fen)
 				if err == nil {
 					b = nb
+					resetPositionState(&b, repetition)
 					idx := 2 + len(fenParts)
 					if idx < len(parts) && parts[idx] == "moves" {
 						for j := idx + 1; j < len(parts); j++ {
@@ -314,6 +331,7 @@ func main() {
 							mv, err := parseMoveUCI(mvStr, &b)
 							if err == nil {
 								b.MakeMove(mv)
+								repetition[b.PositionKey()]++
 							}
 						}
 					}
@@ -341,7 +359,7 @@ func main() {
 			}
 
 			if movetime, ok := parseGoMovetime(parts); ok {
-				mv, found := search.BestMoveWithin(&b, movetime)
+				mv, found := search.BestMoveWithinWithHistory(&b, movetime, repetition)
 				if !found {
 					fmt.Println("bestmove 0000")
 				} else {
@@ -383,7 +401,7 @@ func main() {
 					alloc = time.Duration(moveTimeMs) * time.Millisecond
 				}
 				if alloc > 0 {
-					mv, found := search.BestMoveWithin(&b, alloc)
+					mv, found := search.BestMoveWithinWithHistory(&b, alloc, repetition)
 					if !found {
 						fmt.Println("bestmove 0000")
 					} else {
@@ -394,7 +412,7 @@ func main() {
 			}
 
 			if depth, ok := parseGoDepth(parts); ok {
-				mv, found := search.BestMoveAtDepth(&b, depth)
+				mv, found := search.BestMoveAtDepthWithHistory(&b, depth, repetition)
 				if !found {
 					fmt.Println("bestmove 0000")
 				} else {
