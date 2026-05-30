@@ -67,7 +67,7 @@ var queenPST = [64]int{
 	-20, -10, -10, -5, -5, -10, -10, -20,
 }
 
-var kingPST = [64]int{
+var kingMidgamePST = [64]int{
 	-30, -40, -40, -50, -50, -40, -40, -30,
 	-30, -40, -40, -50, -50, -40, -40, -30,
 	-30, -40, -40, -50, -50, -40, -40, -30,
@@ -78,10 +78,45 @@ var kingPST = [64]int{
 	20, 30, 10, 0, 0, 10, 30, 20,
 }
 
+var kingEndgamePST = [64]int{
+	-50, -30, -20, -10, -10, -20, -30, -50,
+	-30, -20, -10, 0, 0, -10, -20, -30,
+	-20, -10, 0, 10, 10, 0, -10, -20,
+	-10, 0, 10, 20, 20, 10, 0, -10,
+	-10, 0, 10, 20, 20, 10, 0, -10,
+	-20, -10, 0, 10, 10, 0, -10, -20,
+	-30, -20, -10, 0, 0, -10, -20, -30,
+	-50, -30, -20, -10, -10, -20, -30, -50,
+}
+
+func gamePhase(b *board.Board) int {
+	phase := 0
+	for _, p := range b.Squares {
+		switch p {
+		case board.WhiteKnight, board.BlackKnight,
+			board.WhiteBishop, board.BlackBishop:
+			phase += 1
+		case board.WhiteRook, board.BlackRook:
+			phase += 2
+		case board.WhiteQueen, board.BlackQueen:
+			phase += 4
+		}
+	}
+	if phase > 24 {
+		phase = 24
+	}
+	return phase // 24 = opening/middlegame, 0 = endgame
+}
+
+func taperedScore(mg, eg, phase int) int {
+	return (mg*phase + eg*(24-phase)) / 24
+}
+
 // Evaluate returns a material+piece-square evaluation in centipawns.
 // Positive means advantage for White, negative for Black.
 func Evaluate(b *board.Board) int {
 	score := 0
+	phase := gamePhase(b)
 
 	for sq, p := range b.Squares {
 		switch p {
@@ -98,7 +133,9 @@ func Evaluate(b *board.Board) int {
 		case board.WhiteQueen:
 			score += queenValue + queenPST[sq]
 		case board.WhiteKing:
-			score += kingPST[sq]
+			mg := kingMidgamePST[sq]
+			eg := kingEndgamePST[sq]
+			score += taperedScore(mg, eg, phase)
 
 		case board.BlackPawn:
 			score -= pawnValue + pawnPST[mirrorSquare(sq)]
@@ -113,7 +150,9 @@ func Evaluate(b *board.Board) int {
 		case board.BlackQueen:
 			score -= queenValue + queenPST[mirrorSquare(sq)]
 		case board.BlackKing:
-			score -= kingPST[mirrorSquare(sq)]
+			mg := kingMidgamePST[mirrorSquare(sq)]
+			eg := kingEndgamePST[mirrorSquare(sq)]
+			score -= taperedScore(mg, eg, phase)
 		}
 	}
 
