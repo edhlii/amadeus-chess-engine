@@ -1,6 +1,7 @@
 package search
 
 import (
+	"sort"
 	"time"
 
 	"github.com/edhlii/amadeus-chess-engine/internal/board"
@@ -10,12 +11,79 @@ import (
 const mateScore = 100000
 const repetitionContempt = 25
 
+const (
+	moveScorePromotionCapture = 1_000_000
+	moveScorePromotion        = 900_000
+	moveScoreCapture          = 800_000
+	moveScoreCastling         = 10_000
+	moveScoreQuiet            = 0
+)
+
 func sideToMoveScore(b *board.Board) int {
 	score := eval.Evaluate(b)
 	if b.SideToMove == board.Black {
 		return -score
 	}
 	return score
+}
+
+func pieceValue(p board.Piece) int {
+	switch p {
+	case board.WhitePawn, board.BlackPawn:
+		return 100
+	case board.WhiteKnight, board.BlackKnight:
+		return 320
+	case board.WhiteBishop, board.BlackBishop:
+		return 330
+	case board.WhiteRook, board.BlackRook:
+		return 500
+	case board.WhiteQueen, board.BlackQueen:
+		return 900
+	default:
+		return 0
+	}
+}
+
+func moveOrderScore(b *board.Board, move board.Move) int {
+	moved := b.Squares[move.From]
+	captured := b.Squares[move.To]
+
+	switch move.Flag {
+	case board.PromotionCapture:
+		return moveScorePromotionCapture + pieceValue(move.Promotion)*10 + pieceValue(captured) - pieceValue(moved)
+	case board.Promotion:
+		return moveScorePromotion + pieceValue(move.Promotion)*10
+	case board.EnPassant:
+		return moveScoreCapture + 100 - pieceValue(moved)
+	case board.Capture:
+		return moveScoreCapture + pieceValue(captured)*10 - pieceValue(moved)
+	case board.Castling:
+		return moveScoreCastling
+	default:
+		if (moved == board.WhitePawn || moved == board.BlackPawn) && move.Flag == board.DoublePawnPush {
+			return moveScoreQuiet + 50
+		}
+		return moveScoreQuiet
+	}
+}
+
+func orderedLegalMoves(b *board.Board) []board.Move {
+	moves := board.GenerateLegalMoves(b)
+	sort.SliceStable(moves, func(i, j int) bool {
+		si := moveOrderScore(b, moves[i])
+		sj := moveOrderScore(b, moves[j])
+		if si != sj {
+			return si > sj
+		}
+		if moves[i].From != moves[j].From {
+			return moves[i].From < moves[j].From
+		}
+		if moves[i].To != moves[j].To {
+			return moves[i].To < moves[j].To
+		}
+		return moves[i].Promotion < moves[j].Promotion
+	})
+	return moves
 }
 
 func negamax(
@@ -37,7 +105,7 @@ func negamax(
 		}
 	}
 
-	moves := board.GenerateLegalMoves(b)
+	moves := orderedLegalMoves(b)
 	if len(moves) == 0 {
 		if board.IsInCheck(b, b.SideToMove) {
 			return -mateScore + ply, true
@@ -102,7 +170,7 @@ func BestMoveAtDepthWithHistory(b *board.Board, depth int, repetition map[board.
 }
 
 func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time, repetition map[board.PositionKey]int) (board.Move, bool) {
-	moves := board.GenerateLegalMoves(b)
+	moves := orderedLegalMoves(b)
 	if len(moves) == 0 {
 		return board.Move{}, false
 	}
@@ -157,7 +225,7 @@ func BestMoveWithin(b *board.Board, limit time.Duration) (board.Move, bool) {
 
 // BestMoveWithinWithHistory searches iteratively while respecting a repetition table.
 func BestMoveWithinWithHistory(b *board.Board, limit time.Duration, repetition map[board.PositionKey]int) (board.Move, bool) {
-	moves := board.GenerateLegalMoves(b)
+	moves := orderedLegalMoves(b)
 	if len(moves) == 0 {
 		return board.Move{}, false
 	}
