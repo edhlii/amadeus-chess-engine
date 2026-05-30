@@ -67,6 +67,10 @@ func moveOrderScore(b *board.Board, move board.Move) int {
 	}
 }
 
+func isQuiescenceMove(move board.Move) bool {
+	return move.Flag == board.Capture || move.Flag == board.Promotion || move.Flag == board.PromotionCapture || move.Flag == board.EnPassant
+}
+
 func orderedLegalMoves(b *board.Board) []board.Move {
 	moves := board.GenerateLegalMoves(b)
 	sort.SliceStable(moves, func(i, j int) bool {
@@ -84,6 +88,85 @@ func orderedLegalMoves(b *board.Board) []board.Move {
 		return moves[i].Promotion < moves[j].Promotion
 	})
 	return moves
+}
+
+func quiescence(
+	b *board.Board,
+	ply int,
+	alpha int,
+	beta int,
+	deadline time.Time,
+	repetition map[board.PositionKey]int,
+) (int, bool) {
+	if !deadline.IsZero() && time.Now().After(deadline) {
+		return 0, false
+	}
+
+	if repetition != nil {
+		if count := repetition[b.PositionKey()]; count >= 3 {
+			return repetitionContempt, true
+		}
+	}
+
+	moves := orderedLegalMoves(b)
+	if len(moves) == 0 {
+		if board.IsInCheck(b, b.SideToMove) {
+			return -mateScore + ply, true
+		}
+		return 0, true
+	}
+
+	standPat := sideToMoveScore(b)
+	if standPat >= beta {
+		return standPat, true
+	}
+	if standPat > alpha {
+		alpha = standPat
+	}
+
+	best := standPat
+	for _, move := range moves {
+		if !isQuiescenceMove(move) {
+			continue
+		}
+
+		if !deadline.IsZero() && time.Now().After(deadline) {
+			return 0, false
+		}
+
+		undo := b.ApplyMove(move)
+		var childKey board.PositionKey
+		if repetition != nil {
+			childKey = b.PositionKey()
+			repetition[childKey]++
+		}
+
+		score, ok := quiescence(b, ply+1, -beta, -alpha, deadline, repetition)
+
+		if repetition != nil {
+			repetition[childKey]--
+			if repetition[childKey] == 0 {
+				delete(repetition, childKey)
+			}
+		}
+		b.UnmakeMove(move, undo)
+		if !ok {
+			return 0, false
+		}
+
+		score = -score
+		if score > best {
+			best = score
+		}
+		if score > alpha {
+			alpha = score
+		}
+		if alpha >= beta {
+			break
+		}
+	}
+
+	return best, true
 }
 
 func negamax(
@@ -114,12 +197,12 @@ func negamax(
 	}
 
 	if depth <= 0 {
-		return sideToMoveScore(b), true
+		return quiescence(b, ply, alpha, beta, deadline, repetition)
 	}
 
 	best := -mateScore
 	for _, move := range moves {
-		if best >= beta {
+		if alpha >= beta {
 			break
 		}
 
@@ -154,6 +237,9 @@ func negamax(
 		if score > alpha {
 			alpha = score
 		}
+		if alpha >= beta {
+			break
+		}
 	}
 
 	return best, true
@@ -180,6 +266,10 @@ func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time, repetition m
 	alpha := -mateScore
 	beta := mateScore
 	for _, move := range moves {
+		if alpha >= beta {
+			break
+		}
+
 		if !deadline.IsZero() && time.Now().After(deadline) {
 			return board.Move{}, false
 		}
@@ -211,6 +301,9 @@ func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time, repetition m
 		}
 		if score > alpha {
 			alpha = score
+		}
+		if alpha >= beta {
+			break
 		}
 	}
 
