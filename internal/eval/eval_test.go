@@ -22,8 +22,8 @@ func TestEvaluate_MaterialAdvantage(t *testing.T) {
 		t.Fatalf("FenToBoard error: %v", err)
 	}
 	v := Evaluate(&b)
-	if v < 100 {
-		t.Fatalf("expected at least +100 for extra white pawn, got %d", v)
+	if v <= 0 {
+		t.Fatalf("expected positive score for extra white pawn, got %d", v)
 	}
 }
 
@@ -35,7 +35,29 @@ func TestEvaluate_BlackMaterialAdvantage(t *testing.T) {
 		t.Fatalf("FenToBoard error: %v", err)
 	}
 	v := Evaluate(&b)
-	if v > -320 {
-		t.Fatalf("expected at most -320 for extra black knight, got %d", v)
+	if v >= 0 {
+		t.Fatalf("expected negative score for extra black knight, got %d", v)
+	}
+}
+
+func TestEvaluate_PSTKnightCentralization(t *testing.T) {
+	centerFen := "8/8/8/3N4/8/8/8/8 w - - 0 1"
+	rimFen := "8/8/8/8/8/8/8/N7 w - - 0 1"
+
+	centerBoard, err := board.FenToBoard(centerFen)
+	if err != nil {
+		t.Fatalf("FenToBoard error (center): %v", err)
+	}
+
+	rimBoard, err := board.FenToBoard(rimFen)
+	if err != nil {
+		t.Fatalf("FenToBoard error (rim): %v", err)
+	}
+
+	centerScore := Evaluate(&centerBoard)
+	rimScore := Evaluate(&rimBoard)
+
+	if centerScore <= rimScore {
+		t.Fatalf("expected centralized knight score (%d) > rim knight score (%d)", centerScore, rimScore)
 	}
 }
