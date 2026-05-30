@@ -18,7 +18,15 @@ func sideToMoveScore(b *board.Board) int {
 	return score
 }
 
-func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time, repetition map[board.PositionKey]int) (int, bool) {
+func negamax(
+	b *board.Board,
+	depth int,
+	ply int,
+	alpha int,
+	beta int,
+	deadline time.Time,
+	repetition map[board.PositionKey]int,
+) (int, bool) {
 	if !deadline.IsZero() && time.Now().After(deadline) {
 		return 0, false
 	}
@@ -43,6 +51,10 @@ func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time, repeti
 
 	best := -mateScore
 	for _, move := range moves {
+		if best >= beta {
+			break
+		}
+
 		if !deadline.IsZero() && time.Now().After(deadline) {
 			return 0, false
 		}
@@ -54,7 +66,7 @@ func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time, repeti
 			repetition[childKey]++
 		}
 
-		score, ok := negamaxTimed(b, depth-1, ply+1, deadline, repetition)
+		score, ok := negamax(b, depth-1, ply+1, -beta, -alpha, deadline, repetition)
 
 		if repetition != nil {
 			repetition[childKey]--
@@ -70,6 +82,9 @@ func negamaxTimed(b *board.Board, depth int, ply int, deadline time.Time, repeti
 		score = -score
 		if score > best {
 			best = score
+		}
+		if score > alpha {
+			alpha = score
 		}
 	}
 
@@ -94,6 +109,8 @@ func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time, repetition m
 
 	bestMove := moves[0]
 	bestScore := -mateScore
+	alpha := -mateScore
+	beta := mateScore
 	for _, move := range moves {
 		if !deadline.IsZero() && time.Now().After(deadline) {
 			return board.Move{}, false
@@ -106,7 +123,7 @@ func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time, repetition m
 			repetition[childKey]++
 		}
 
-		score, ok := negamaxTimed(b, depth-1, 1, deadline, repetition)
+		score, ok := negamax(b, depth-1, 1, -beta, -alpha, deadline, repetition)
 
 		if repetition != nil {
 			repetition[childKey]--
@@ -123,6 +140,9 @@ func bestMoveAtDepth(b *board.Board, depth int, deadline time.Time, repetition m
 		if score > bestScore {
 			bestScore = score
 			bestMove = move
+		}
+		if score > alpha {
+			alpha = score
 		}
 	}
 
